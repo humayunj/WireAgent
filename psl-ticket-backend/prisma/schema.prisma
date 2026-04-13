@@ -1,0 +1,43 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Tier {
+  vip
+  standard
+}
+
+model Match {
+  id            String   @id
+  teams         String
+  startsAt      DateTime
+  venue         String?
+  available     Int      @default(240)
+  priceStandard Decimal
+  priceVip      Decimal
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  tickets       Ticket[]
+
+  @@map("matches")
+}
+
+model Ticket {
+  id          String   @id @default(cuid())
+  ticketCode  String   @unique
+  matchId     String
+  match       Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  tier        Tier
+  seat        String
+  unitPrice   Decimal
+  amount      Decimal
+  paymentRef  String?
+  createdAt   DateTime @default(now())
+
+  @@index([matchId])
+  @@map("tickets")
+}
