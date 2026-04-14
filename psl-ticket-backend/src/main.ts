@@ -18,6 +18,7 @@ async function bootstrap(): Promise<void> {
     .setDescription('PSL Ticket API')
     .setVersion('1.0')
     .addTag('matches')
+    .addTag('tournaments')
     .addTag('tickets')
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);

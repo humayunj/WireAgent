@@ -1,8 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsInt, IsString, Min } from 'class-validator';
+import { generateId } from '../../commons/helper';
 
 export class PurchaseTicketDto {
-  @ApiProperty({ description: 'Match id to buy tickets for', example: 'm1' })
+  @ApiProperty({
+    description: 'Match id to buy tickets for',
+    example: generateId('match'),
+  })
   @IsString()
   matchId!: string;
 

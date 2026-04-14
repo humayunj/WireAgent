@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Tier, type Match } from '@prisma/client';
+import { MatchStatus, Tier, type Match } from '@prisma/client';
 import type { IncomingHttpHeaders } from 'http';
 import Decimal from 'decimal.js';
 import { PrismaService } from '../prisma/prisma.service';
@@ -14,6 +14,10 @@ import { PaymentVerificationService } from '../payment/payment-verification.serv
 import { PaymentRequiredException } from '../payment/exceptions/payment-required.exception';
 import { PurchaseTicketDto } from './dto/purchase-ticket.dto';
 import { REQUEST_VALIDITY_MS } from '../payment/constants';
+
+function formatMatchTeams(m: { team1: string; team2: string }): string {
+  return `${m.team1} vs ${m.team2}`;
+}
 
 export type IssuedTicket = {
   ticketId: string;
@@ -66,6 +70,15 @@ export class TicketsService {
       const match = matchMap.get(p.matchId);
       if (!match) throw new NotFoundException(`Match not found`);
 
+      if (match.status !== MatchStatus.upcoming) {
+        throw new BadRequestException(
+          'Tickets are available for upcoming matches',
+        );
+      }
+      if (match.available <= 0) {
+        throw new BadRequestException('No tickets available for this match');
+      }
+
       const price = this.oneTicketPrice(match, p.tier);
 
       total = total.add(price.mul(p.qty));
@@ -95,7 +108,7 @@ export class TicketsService {
     for (const p of purchases) {
       const match = matchMap.get(p.matchId)!;
 
-      const dbTier = p.tier === 'vip' ? Tier.VIP : Tier.STANDARD;
+      const dbTier = p.tier === 'vip' ? Tier.vip : Tier.standard;
 
       for (let i = 0; i < p.qty; i++) {
         const created = await this.prisma.ticket.create({
@@ -112,8 +125,8 @@ export class TicketsService {
 
         tickets.push({
           ticketId: created.ticketCode,
-          match: match.teams,
-          date: match.startsAt.toISOString().slice(0, 10),
+          match: formatMatchTeams(match),
+          date: match.startsAt.toISOString(),
           venue: match.venue ?? '',
           tier: p.tier,
           seat: created.seat,
@@ -121,6 +134,11 @@ export class TicketsService {
           txHash: verified.txHash,
           finalityMs: verified.finalityMs,
           signature: this.randomSignature(),
+        });
+
+        await this.prisma.match.update({
+          where: { id: p.matchId },
+          data: { available: { decrement: 1 } },
         });
       }
     }
@@ -138,7 +156,7 @@ export class TicketsService {
     return {
       ticketId: ticket.ticketCode,
       valid: true,
-      match: ticket.match.teams,
+      match: formatMatchTeams(ticket.match),
       txHash: ticket.paymentRef ?? '',
     };
   }

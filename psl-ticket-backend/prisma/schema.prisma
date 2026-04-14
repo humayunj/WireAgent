@@ -11,18 +11,46 @@ enum Tier {
   standard
 }
 
-model Match {
-  id            String   @id
-  teams         String
-  startsAt      DateTime
-  venue         String?
-  available     Int      @default(240)
-  priceStandard Decimal
-  priceVip      Decimal
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  tickets       Ticket[]
+enum MatchStatus {
+  completed
+  abandoned
+  upcoming
+}
 
+model Tournament {
+  id        String   @id
+  name      String
+  season    Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  matches   Match[]
+
+  @@map("tournaments")
+}
+
+model Match {
+  id              String       @id
+  tournamentId    String
+  tournament      Tournament   @relation(fields: [tournamentId], references: [id], onDelete: Restrict)
+  matchNumber     Int?
+  playoffMatchName String?
+  team1           String
+  team2           String
+  startsAt        DateTime
+  venue           String?
+  team1Score      String?
+  team2Score      String?
+  result          String?
+  scorecardUrl    String?
+  status          MatchStatus
+  available       Int          @default(240)
+  priceStandard   Decimal
+  priceVip        Decimal
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  tickets         Ticket[]
+
+  @@index([tournamentId])
   @@map("matches")
 }
 

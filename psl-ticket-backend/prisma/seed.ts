@@ -1,6 +1,8 @@
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@prisma/client';
 import 'dotenv/config';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { MatchStatus, PrismaClient } from '@prisma/client';
+import { LEAGUE_SEED, PLAYOFF_SEED } from './psl2026-seed-data';
+import { generateId} from '../src/commons/helper';
 
 const connectionString = process.env.DATABASE_URL?.trim();
 if (!connectionString) {
@@ -15,38 +17,73 @@ const prisma = new PrismaClient({
   }),
 });
 
-async function main(): Promise<void> {
-  const matches = [
-    {
-      id: 'm1',
-      teams: 'LQ vs KK',
-      startsAt: new Date('2026-04-14T19:00:00.000Z'),
-      venue: 'National Stadium, Karachi',
-      available: 240,
-      priceStandard: 500,
-      priceVip: 900,
-    },
-    {
-      id: 'm2',
-      teams: 'IU vs PZ',
-      startsAt: new Date('2026-05-12T15:30:00.000Z'),
-      venue: 'Rawalpindi Cricket Stadium',
-      available: 180,
-      priceStandard: 450,
-      priceVip: 850,
-    },
-    {
-      id: 'm3',
-      teams: 'MS vs QG',
-      startsAt: new Date('2026-05-15T18:00:00.000Z'),
-      venue: 'Multan Cricket Stadium',
-      available: 200,
-      priceStandard: 480,
-      priceVip: 880,
-    },
-  ];
 
-  for (const match of matches) {
+const PRICE_STANDARD = 500;
+const PRICE_VIP = 900;
+
+const tournament = {
+  id: generateId(`trmnt-${new Date().getFullYear()}`),
+  name: `HBL PSL ${new Date().getFullYear()} (Season 11)`,
+  season: new Date().getFullYear(),
+}
+
+async function main(): Promise<void> {
+  await prisma.tournament.upsert({
+    where: { id: tournament.id },
+    create: {
+      ...tournament
+    },
+    update: {
+      name: tournament.name,
+      season: 11,
+    },
+  });
+
+  const leagueRows = LEAGUE_SEED.map((row) => {
+    const status = row.status;
+    const purchasable = status === MatchStatus.upcoming;
+    return {
+      id: generateId(`match-${row.matchNumber}`),
+      tournamentId: tournament.id,
+      matchNumber: row.matchNumber,
+      playoffMatchName: null as string | null,
+      team1: row.team1,
+      team2: row.team2,
+      startsAt: new Date(row.startsAt),
+      venue: row.venue,
+      team1Score: row.team1Score,
+      team2Score: row.team2Score,
+      result: row.result,
+      scorecardUrl: row.scorecardUrl,
+      status,
+      available: purchasable ? 240 : 0,
+      priceStandard: PRICE_STANDARD,
+      priceVip: PRICE_VIP,
+    };
+  });
+
+  const playoffRows = PLAYOFF_SEED.map((p) => ({
+    id: p.id,
+    tournamentId: tournament.id,
+    matchNumber: null as number | null,
+    playoffMatchName: p.matchName,
+    team1: 'TBD',
+    team2: 'TBD',
+    startsAt: new Date(p.startsAt),
+    venue: p.venue,
+    team1Score: null as string | null,
+    team2Score: null as string | null,
+    result: null as string | null,
+    scorecardUrl: null as string | null,
+    status: MatchStatus.upcoming,
+    available: 240,
+    priceStandard: PRICE_STANDARD,
+    priceVip: PRICE_VIP,
+  }));
+
+  const all = [...leagueRows, ...playoffRows];
+
+  for (const match of all) {
     await prisma.match.upsert({
       where: { id: match.id },
       update: match,
@@ -54,7 +91,9 @@ async function main(): Promise<void> {
     });
   }
 
-  console.log('Seeded matches');
+  console.log(
+    `Seeded tournament ${tournament.id} and ${all.length} matches`,
+  );
 }
 
 main()
