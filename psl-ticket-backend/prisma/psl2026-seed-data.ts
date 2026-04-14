@@ -1,4 +1,4 @@
-import { MatchStatus } from "@prisma/client";
+import { MatchStatus } from '@prisma/client';
 export type LeagueSeedRow = {
   matchNumber: number;
   startsAt: string;

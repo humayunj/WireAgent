@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { MatchStatus, PrismaClient } from '@prisma/client';
 import { LEAGUE_SEED, PLAYOFF_SEED } from './psl2026-seed-data';
-import { generateId} from '../src/commons/helper';
+import { generateId } from '../src/commons/helper';
 
 const connectionString = process.env.DATABASE_URL?.trim();
 if (!connectionString) {
@@ -17,21 +17,20 @@ const prisma = new PrismaClient({
   }),
 });
 
-
-const PRICE_STANDARD = 500;
-const PRICE_VIP = 900;
+const PRICE_STANDARD = 3000;
+const PRICE_VIP = 5000;
 
 const tournament = {
   id: generateId(`trmnt-${new Date().getFullYear()}`),
   name: `HBL PSL ${new Date().getFullYear()} (Season 11)`,
   season: new Date().getFullYear(),
-}
+};
 
 async function main(): Promise<void> {
   await prisma.tournament.upsert({
     where: { id: tournament.id },
     create: {
-      ...tournament
+      ...tournament,
     },
     update: {
       name: tournament.name,
@@ -91,9 +90,7 @@ async function main(): Promise<void> {
     });
   }
 
-  console.log(
-    `Seeded tournament ${tournament.id} and ${all.length} matches`,
-  );
+  console.log(`Seeded tournament ${tournament.id} and ${all.length} matches`);
 }
 
 main()
