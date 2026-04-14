@@ -1,54 +1,55 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { MatchStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-
-export type Match = {
-  id: string;
-  teams: string;
-  date: string;
-  venue: string | null;
-  available: number;
-  prices: { standard: number; vip: number };
-};
+import { MatchesListResponseDto, MatchResponseDto } from './dto/match-response.dto';
 
 @Injectable()
 export class MatchesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(): Promise<{ matches: Match[] }> {
+  async findAll(): Promise<MatchesListResponseDto> {
     const matches = await this.prisma.match.findMany({
+      include: { tournament: { select: { name: true } } },
       orderBy: { startsAt: 'asc' },
     });
-    return { matches: matches.map((m) => this.matchResponse(m)) };
+
+    return {
+      matches: matches.map(this.toMatchResponse),
+    };
   }
 
-  async findOne(id: string): Promise<Match> {
-    const match = await this.prisma.match.findUnique({ where: { id } });
+  async findOne(id: string): Promise<MatchResponseDto> {
+    const match = await this.prisma.match.findUnique({
+      include: { tournament: { select: { name: true } } },
+      where: { id },
+    });
+
     if (!match) {
       throw new NotFoundException(`Match ${id} not found`);
     }
-    return this.matchResponse(match);
+
+    return this.toMatchResponse(match);
   }
 
-  private matchResponse(m: {
-    id: string;
-    teams: string;
-    startsAt: Date;
-    venue: string | null;
-    available: number;
-    priceStandard: Prisma.Decimal;
-    priceVip: Prisma.Decimal;
-  }): Match {
-    return {
-      id: m.id,
-      teams: m.teams,
-      date: m.startsAt.toISOString().slice(0, 10),
-      venue: m.venue,
-      available: m.available,
-      prices: {
-        standard: Number(m.priceStandard),
-        vip: Number(m.priceVip),
-      },
-    };
-  }
+  private readonly toMatchResponse = (match: Prisma.MatchGetPayload<{ include: { tournament: { select: { name: true } } } }>): MatchResponseDto => ({
+    id: match.id,
+    tournament: match.tournament.name,
+    matchNumber: match.matchNumber,
+    playoffMatchName: match.playoffMatchName,
+    team1: match.team1,
+    team2: match.team2,
+    startsAt: match.startsAt.toISOString(),
+    venue: match.venue,
+    team1Score: match.team1Score,
+    team2Score: match.team2Score,
+    result: match.result,
+    scorecardUrl: match.scorecardUrl,
+    status: match.status,
+    purchasable: match.status === MatchStatus.upcoming && match.available > 0,
+    available: match.available,
+    prices: {
+      standard: Number(match.priceStandard),
+      vip: Number(match.priceVip),
+    },
+  });
 }

@@ -25,9 +25,6 @@ export class IssuedTicketDto {
   @ApiProperty({ description: 'Payment / chain transaction reference' })
   txHash!: string;
 
-  @ApiProperty({ description: 'Suggested finality wait (ms)' })
-  finalityMs!: number;
-
   @ApiProperty({ description: 'Opaque ticket signature' })
   signature!: string;
 }
