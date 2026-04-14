@@ -1,9 +1,17 @@
 // hooks/useAgent.ts
-import { useState, useCallback, useRef } from "react";
+import { fetchEventSource } from "@microsoft/fetch-event-source";
+import { useIdentityToken } from "@privy-io/react-auth";
 import { produce } from "immer";
+import { useCallback, useRef, useState } from "react";
 
 // ── Types ─────────────────────────────────────────────────────────
-export type MessageRole = "user" | "agent" | "tool" | "x402" | "tickets";
+export type MessageRole =
+  | "user"
+  | "agent"
+  | "tool"
+  | "x402"
+  | "tickets"
+  | "commentary";
 export type MessageStatus = "pending" | "done" | "error";
 
 export interface Message {
@@ -19,6 +27,9 @@ export interface Message {
   txHash?: string;
   // tickets
   tickets?: Ticket[];
+
+  // commentary
+  matchId?: string;
 }
 
 export interface Ticket {
@@ -42,11 +53,15 @@ function calcAmount(items: { qty: number; tier: string }[]) {
 
 // ── Hook ──────────────────────────────────────────────────────────
 export function useAgent() {
+  const { identityToken } = useIdentityToken();
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
 
   // maps toolCallId → messageId, lives outside React state
   const toolMsgMap = useRef<Record<string, string>>({});
+
+  const commentaryStopRef = useRef<(() => void) | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   // immer-powered updater — mutate draft directly
   const update = (recipe: (draft: Message[]) => void) =>
@@ -57,6 +72,12 @@ export function useAgent() {
       if (busy) return;
       setBusy(true);
       toolMsgMap.current = {};
+
+      // stop active commentary if user sends a new prompt
+      if (commentaryStopRef.current) {
+        commentaryStopRef.current();
+        commentaryStopRef.current = null;
+      }
 
       // ── Push user bubble ─────────────────────────────────────────
       update((draft) => {
@@ -74,116 +95,137 @@ export function useAgent() {
         });
       });
 
-      // ── Open SSE connection ───────────────────────────────────────
+      // ── Open authenticated SSE connection ─────────────────────────
+
       const url = `${import.meta.env.VITE_API_URL}/agent/run?prompt=${encodeURIComponent(prompt)}`;
-      const evtSource = new EventSource(url);
 
-      evtSource.onmessage = ({ data }) => {
-        if (data === "[DONE]") {
-          evtSource.close();
-          update((draft) => {
-            const msg = draft.find((m) => m.id === agentMsgId);
-            if (msg) msg.streaming = false;
-          });
-          setBusy(false);
-          return;
-        }
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
 
-        const step = JSON.parse(data);
-
-        switch (step.type) {
-          // ── Model decided to call a tool ──────────────────────────
-          case "tool-calls": {
-            step.toolCalls.forEach(
-              (tc: {
-                toolCallId: string;
-                toolName: string;
-                args: { items: { qty: number; tier: string }[] };
-              }) => {
-                const msgId = uuid();
-                toolMsgMap.current[tc.toolCallId] = msgId;
-
-                update((draft) => {
-                  draft.push({
-                    id: msgId,
-                    role: tc.toolName === "purchase_tickets" ? "x402" : "tool",
-                    toolName: tc.toolName,
-                    status: "pending",
-                    amount:
-                      tc.toolName === "purchase_tickets"
-                        ? calcAmount(tc.args.items ?? [])
-                        : undefined,
-                  });
-                });
-              },
-            );
-            break;
-          }
-
-          // ── Tool finished executing ───────────────────────────────
-          case "tool-results": {
-            step.toolResults.forEach(
-              (tr: {
-                toolCallId: string;
-                result: { txHash: string; tickets: Ticket[] };
-              }) => {
-                const msgId = toolMsgMap.current[tr.toolCallId];
-                if (!msgId) return;
-
-                update((draft) => {
-                  const msg = draft.find((m) => m.id === msgId);
-                  if (!msg) return;
-
-                  msg.status = "done";
-                  msg.result = tr.result;
-
-                  if (tr.result?.txHash) msg.txHash = tr.result.txHash;
-                });
-
-                // tickets come in as a separate block below the x402 block
-                if (tr.result?.tickets) {
-                  update((draft) => {
-                    draft.push({
-                      id: uuid(),
-                      role: "tickets",
-                      tickets: tr.result.tickets,
-                    });
-                  });
-                }
-              },
-            );
-            break;
-          }
-
-          // ── Streaming text token ──────────────────────────────────
-          case "token": {
+      fetchEventSource(url, {
+        signal: ctrl.signal,
+        headers: { Authorization: `Bearer ${identityToken}` },
+        onmessage({ data }) {
+          if (data === "[DONE]") {
+            ctrl.abort();
             update((draft) => {
               const msg = draft.find((m) => m.id === agentMsgId);
-              if (msg) msg.text += step.token;
+              if (msg) msg.streaming = false;
             });
-            break;
+            setBusy(false);
+            return;
           }
-        }
-      };
 
-      evtSource.onerror = (ev) => {
-        console.error("Error", ev);
-        evtSource.close();
-        update((draft) => {
-          console.log("draft", draft);
-          const msg = draft.find((m) => m.id === agentMsgId);
-          if (msg) {
-            msg.streaming = false;
-            msg.text = "Something went wrong.";
+          const step = JSON.parse(data);
+
+          switch (step.type) {
+            // ── Model decided to call a tool ──────────────────────────
+            case "tool-calls": {
+              step.toolCalls.forEach(
+                (tc: {
+                  toolCallId: string;
+                  toolName: string;
+                  args: { items: { qty: number; tier: string }[] };
+                }) => {
+                  const msgId = uuid();
+                  toolMsgMap.current[tc.toolCallId] = msgId;
+
+                  update((draft) => {
+                    draft.push({
+                      id: msgId,
+                      role:
+                        tc.toolName === "purchase_tickets" ? "x402" : "tool",
+                      toolName: tc.toolName,
+                      status: "pending",
+                      amount:
+                        tc.toolName === "purchase_tickets"
+                          ? calcAmount(tc.args?.items ?? [])
+                          : undefined,
+                    });
+                  });
+                },
+              );
+              break;
+            }
+
+            // ── Tool finished executing ───────────────────────────────
+            case "tool-results": {
+              step.toolResults.forEach(
+                (tr: {
+                  toolCallId: string;
+                  result: { txHash: string; tickets: Ticket[] };
+                }) => {
+                  const msgId = toolMsgMap.current[tr.toolCallId];
+                  if (!msgId) return;
+
+                  update((draft) => {
+                    const msg = draft.find((m) => m.id === msgId);
+                    if (!msg) return;
+
+                    msg.status = "done";
+                    msg.result = tr.result;
+
+                    if (tr.result?.txHash) msg.txHash = tr.result.txHash;
+                  });
+
+                  // tickets come in as a separate block below the x402 block
+                  if (tr.result?.tickets) {
+                    update((draft) => {
+                      draft.push({
+                        id: uuid(),
+                        role: "tickets",
+                        tickets: tr.result.tickets,
+                      });
+                    });
+                  }
+                },
+              );
+              break;
+            }
+            case "commentary-start": {
+              console.log("commentary-start", step);
+              update((draft) => {
+                draft.push({
+                  id: uuid(),
+                  role: "commentary",
+                  matchId: step.matchId,
+                });
+                const agentMsg = draft.find((m) => m.id === agentMsgId);
+                if (agentMsg) {
+                  agentMsg.streaming = false;
+                  agentMsg.text = "Starting live commentary…";
+                }
+              });
+              break;
+            }
+            // ── Streaming text token ──────────────────────────────────
+            case "token": {
+              update((draft) => {
+                const msg = draft.find((m) => m.id === agentMsgId);
+                if (msg) msg.text += step.token;
+              });
+              break;
+            }
           }
-        });
-        setBusy(false);
-      };
+        },
+        onerror(err) {
+          console.error("SSE error", err);
+          update((draft) => {
+            const msg = draft.find((m) => m.id === agentMsgId);
+            if (msg) {
+              msg.streaming = false;
+              msg.text = "Something went wrong.";
+            }
+          });
+          setBusy(false);
+          throw err; // stops fetchEventSource from retrying
+        },
+      });
     },
-    [busy],
+    [busy, identityToken],
   );
 
   const clearMessages = useCallback(() => setMessages([]), []);
 
-  return { messages, sendPrompt, busy, clearMessages };
+  return { messages, sendPrompt, busy, clearMessages, commentaryStopRef };
 }

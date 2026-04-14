@@ -1,8 +1,17 @@
-import { Controller, MessageEvent, Param, Query, Sse } from "@nestjs/common";
+import {
+  Controller,
+  MessageEvent,
+  Param,
+  Query,
+  Sse,
+  UseGuards,
+} from "@nestjs/common";
 import { Observable, Subject } from "rxjs";
+import { PrivyAuthGuard } from "src/guards/privy-auth.guard";
 import { CommentaryService } from "./commentary.service";
 
 @Controller("commentary")
+@UseGuards(PrivyAuthGuard)
 export class CommentaryController {
   constructor(private readonly commentaryService: CommentaryService) {}
 

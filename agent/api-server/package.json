@@ -24,6 +24,7 @@
     "@nestjs/core": "^11.0.1",
     "@nestjs/platform-express": "^11.0.1",
     "@openrouter/ai-sdk-provider": "^2.5.1",
+    "@privy-io/node": "^0.14.0",
     "@x402/evm": "^2.10.0",
     "@x402/fetch": "^2.10.0",
     "ai": "^6.0.159",
