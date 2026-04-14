@@ -12,26 +12,44 @@ const facilitatorClient = new HTTPFacilitatorClient({
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
-  app.use(
-    paymentMiddleware(
-      {
-        'POST /tickets': {
-          accepts: {
-            scheme: 'exact',
-            price: '$0.10',
-            network: 'eip155:84532', 
-            payTo: '0xYourEvmAddress',
+
+  const x402Bypass =
+    process.env.X402_BYPASS === 'true' || process.env.X402_BYPASS === '1';
+
+  if (!x402Bypass) {
+    app.use(
+      paymentMiddleware(
+        {
+          'POST /tickets': {
+            accepts: {
+              scheme: 'exact',
+              price: '$0.10',
+              network: 'eip155:84532',
+              payTo: '0xYourEvmAddress',
+            },
+            description: 'AI text generation — billed by token usage',
+            mimeType: 'application/json',
           },
-          description: 'AI text generation — billed by token usage',
-          mimeType: 'application/json',
+          'GET /matches/:matchId/commentary/stream': {
+            accepts: {
+              scheme: 'exact',
+              price: '$0.10',
+              network: 'eip155:84532',
+              payTo: '0xYourEvmAddress',
+            },
+            description:
+              'Single-ball SSE commentary (?over=&ball=): deterministic ball data + OpenRouter narration',
+            mimeType: 'text/event-stream',
+          },
         },
-      },
-      new x402ResourceServer(facilitatorClient).register(
-        'eip155:84532',
-        new ExactEvmScheme(),
+        new x402ResourceServer(facilitatorClient).register(
+          'eip155:84532',
+          new ExactEvmScheme(),
+        ),
       ),
-    ),
-  );
+    );
+  }
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
