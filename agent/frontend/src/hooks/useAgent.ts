@@ -1,6 +1,6 @@
 // hooks/useAgent.ts
 import { fetchEventSource } from "@microsoft/fetch-event-source";
-import { useIdentityToken } from "@privy-io/react-auth";
+import { usePrivy } from "@privy-io/react-auth";
 import { produce } from "immer";
 import { useCallback, useRef, useState } from "react";
 
@@ -53,7 +53,7 @@ function calcAmount(items: { qty: number; tier: string }[]) {
 
 // ── Hook ──────────────────────────────────────────────────────────
 export function useAgent() {
-  const { identityToken } = useIdentityToken();
+  const { getAccessToken } = usePrivy();
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -96,6 +96,7 @@ export function useAgent() {
       });
 
       // ── Open authenticated SSE connection ─────────────────────────
+      const accessToken = await getAccessToken();
 
       const url = `${import.meta.env.VITE_API_URL}/agent/run?prompt=${encodeURIComponent(prompt)}`;
 
@@ -104,19 +105,28 @@ export function useAgent() {
 
       fetchEventSource(url, {
         signal: ctrl.signal,
-        headers: { Authorization: `Bearer ${identityToken}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
         onmessage({ data }) {
-          if (data === "[DONE]") {
-            ctrl.abort();
-            update((draft) => {
-              const msg = draft.find((m) => m.id === agentMsgId);
-              if (msg) msg.streaming = false;
-            });
-            setBusy(false);
+          if (!data || data === "[DONE]") {
+            if (data === "[DONE]") {
+              ctrl.abort();
+              update((draft) => {
+                const msg = draft.find((m) => m.id === agentMsgId);
+                if (msg) msg.streaming = false;
+              });
+              setBusy(false);
+            }
             return;
           }
 
-          const step = JSON.parse(data);
+          console.log(">>>>", data);
+          let step;
+          try {
+            step = JSON.parse(data);
+          } catch (error) {
+            console.error("Error parsing step", error);
+            return;
+          }
 
           switch (step.type) {
             // ── Model decided to call a tool ──────────────────────────
@@ -222,7 +232,7 @@ export function useAgent() {
         },
       });
     },
-    [busy, identityToken],
+    [busy, getAccessToken],
   );
 
   const clearMessages = useCallback(() => setMessages([]), []);

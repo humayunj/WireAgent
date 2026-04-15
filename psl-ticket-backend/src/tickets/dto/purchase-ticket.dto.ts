@@ -8,14 +8,14 @@ export class PurchaseTicketDto {
     example: generateId('match'),
   })
   @IsString()
-  matchId!: string;
+  matchId: string;
 
   @ApiProperty({ minimum: 1, example: 2 })
   @IsInt()
   @Min(1)
-  qty!: number;
+  qty: number;
 
   @ApiProperty({ enum: ['standard', 'vip'] })
   @IsIn(['standard', 'vip'])
-  tier!: 'standard' | 'vip';
+  tier: 'standard' | 'vip';
 }

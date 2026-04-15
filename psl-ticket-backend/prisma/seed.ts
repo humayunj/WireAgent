@@ -3,6 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { MatchStatus, PrismaClient } from '@prisma/client';
 import { LEAGUE_SEED, PLAYOFF_SEED } from './psl2026-seed-data';
 import { generateId } from '../src/commons/helper';
+import { PRICE_STANDARD, PRICE_VIP } from '../src/commons/prices';
 
 const connectionString = process.env.DATABASE_URL?.trim();
 if (!connectionString) {
@@ -16,9 +17,6 @@ const prisma = new PrismaClient({
     connectionString: connectionString,
   }),
 });
-
-const PRICE_STANDARD = 3000;
-const PRICE_VIP = 5000;
 
 const tournament = {
   id: generateId(`trmnt-${new Date().getFullYear()}`),

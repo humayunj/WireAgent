@@ -1,33 +1,61 @@
-import { ValidationPipe } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { paymentMiddleware } from '@x402/express';
 import { HTTPFacilitatorClient, x402ResourceServer } from '@x402/core/server';
 import { ExactEvmScheme } from '@x402/evm/exact/server';
+import {
+  PKR_ASSET,
+  PKR_TOKEN_ADDRESS,
+  WIREFLUID_TESTNET_NETWORK,
+} from './commons/constants';
+import { computeTicketPrice } from './commons/helper';
+import * as express from 'express';
 
 const facilitatorClient = new HTTPFacilitatorClient({
-  url: 'https://x402.org/facilitator',
+  url: process.env.FACILITATOR_URL as string,
 });
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
+
+  app.use(express.json());
   app.use(
     paymentMiddleware(
       {
         'POST /tickets': {
           accepts: {
             scheme: 'exact',
-            price: '$0.10',
-            network: 'eip155:84532', 
-            payTo: '0xYourEvmAddress',
+            price: (ctx) => {
+              const body = ctx.adapter.getBody?.() as
+                | { qty: number; tier: string }[]
+                | undefined;
+
+              console.log('>>>> body', body);
+              if (!Array.isArray(body) || body.length === 0) {
+                throw new BadRequestException('Empty request');
+              }
+
+              const total = computeTicketPrice(body);
+
+              if (total === 0n) {
+                throw new BadRequestException('Invalid items');
+              }
+
+              return { asset: PKR_TOKEN_ADDRESS, amount: `${total}` };
+            },
+            network: WIREFLUID_TESTNET_NETWORK,
+            payTo: process.env.PAY_TO_ADDRESS as string,
+            extra: PKR_ASSET.domain,
           },
-          description: 'AI text generation — billed by token usage',
+
+          description: 'Purchase PSL tickets',
           mimeType: 'application/json',
         },
       },
       new x402ResourceServer(facilitatorClient).register(
-        'eip155:84532',
+        WIREFLUID_TESTNET_NETWORK,
         new ExactEvmScheme(),
       ),
     ),

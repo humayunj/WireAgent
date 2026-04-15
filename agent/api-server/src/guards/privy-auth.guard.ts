@@ -1,23 +1,17 @@
-/* eslint-disable @typescript-eslint/no-unsafe-call */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import {
   CanActivate,
   ExecutionContext,
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
+import { PrivyClient } from "@privy-io/node";
 import { Request } from "express";
 import { ENV } from "src/config/ENV";
-import { PrivyClient, User } from "@privy-io/node";
 
 const client = new PrivyClient({
   appId: ENV.PRIVY_APP_ID,
   appSecret: ENV.PRIVY_APP_SECRET,
 });
-
-interface AuthRequest extends Request {
-  user: User;
-}
 
 @Injectable()
 export class PrivyAuthGuard implements CanActivate {
@@ -25,17 +19,18 @@ export class PrivyAuthGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<Request>();
 
     const token =
-      req.headers.authorization!.replace("Bearer ", "") ?? req.query.token;
+      req.headers.authorization?.replace("Bearer ", "") || req.query.token;
 
-    if (!token) {
+    if (!token || typeof token !== "string") {
+      console.log("Missing auth token");
       throw new UnauthorizedException("Missing auth token");
     }
 
     try {
-      const user = await client.users().get({ id_token: token });
-      (req as AuthRequest).user = user;
+      await client.utils().auth().verifyAccessToken(token);
       return true;
-    } catch {
+    } catch (err) {
+      console.error("Invalid auth token:", err);
       throw new UnauthorizedException("Invalid auth token");
     }
   }

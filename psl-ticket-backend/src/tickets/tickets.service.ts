@@ -25,7 +25,7 @@ export type TicketVerify = {
 export class TicketsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async computeOrderTotalUsd(purchases: PurchaseTicketDto[]): Promise<string> {
+  async computeOrderTotalPkr(purchases: PurchaseTicketDto[]): Promise<string> {
     if (!purchases?.length) {
       throw new BadRequestException('Empty request');
     }
@@ -89,7 +89,7 @@ export class TicketsService {
       const dbTier = p.tier === 'vip' ? Tier.vip : Tier.standard;
       const unitPrice = this.oneTicketPrice(match, p.tier);
 
-    // verify payment
+      // verify payment
       for (let i = 0; i < p.qty; i++) {
         const created = await this.prisma.ticket.create({
           data: {

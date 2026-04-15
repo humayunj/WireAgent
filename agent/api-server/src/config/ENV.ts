@@ -9,6 +9,7 @@ const envSchema = z.object({
   AGENT_WALLET_PRIVATE_KEY: z.string().startsWith("0x"),
   PRIVY_APP_ID: z.string().min(1),
   PRIVY_APP_SECRET: z.string().min(1),
+  PSL_API_URL: z.url(),
 });
 
 export const ENV = envSchema.parse(process.env);

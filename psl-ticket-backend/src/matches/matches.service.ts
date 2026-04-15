@@ -1,20 +1,32 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { MatchStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { MatchesListResponseDto, MatchResponseDto } from './dto/match-response.dto';
+import {
+  MatchesListResponseDto,
+  MatchResponseDto,
+} from './dto/match-response.dto';
 
 @Injectable()
 export class MatchesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(): Promise<MatchesListResponseDto> {
+  async findAll(
+    offset: number,
+    limit: number,
+  ): Promise<MatchesListResponseDto> {
     const matches = await this.prisma.match.findMany({
+      skip: offset,
+      take: limit,
       include: { tournament: { select: { name: true } } },
       orderBy: { startsAt: 'asc' },
     });
 
+    const matchesCount = await this.prisma.match.count({
+      where: {},
+    });
     return {
-      matches: matches.map(this.toMatchResponse),
+      matches: matches.map((match) => this.toMatchResponse(match)),
+      total: matchesCount,
     };
   }
 
@@ -31,7 +43,11 @@ export class MatchesService {
     return this.toMatchResponse(match);
   }
 
-  private readonly toMatchResponse = (match: Prisma.MatchGetPayload<{ include: { tournament: { select: { name: true } } } }>): MatchResponseDto => ({
+  private readonly toMatchResponse = (
+    match: Prisma.MatchGetPayload<{
+      include: { tournament: { select: { name: true } } };
+    }>,
+  ): MatchResponseDto => ({
     id: match.id,
     tournament: match.tournament.name,
     matchNumber: match.matchNumber,

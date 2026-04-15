@@ -9,6 +9,8 @@ import { z } from "zod";
 import { getLiveCommentary } from "../tools/get_live_commentary.service";
 import { getMatches } from "../tools/get_matches";
 import { PollerService } from "../tools/scores.service";
+import { purchaseTickets } from "../tools/purchase_tickets";
+import { PaymentEventsService } from "../x402/payment-events.service";
 
 @Injectable()
 export class AgentService {
@@ -18,21 +20,26 @@ export class AgentService {
     ReturnType<AgentService["getTools"]>
   >;
   protected pollerService: PollerService;
+  protected paymentEvents: PaymentEventsService;
   protected commentaryAgent: ToolLoopAgent<
     never,
     { get_live_commentary: ReturnType<typeof getLiveCommentary> }
   >;
 
-  constructor(pollerService: PollerService) {
+  constructor(
+    pollerService: PollerService,
+    paymentEvents: PaymentEventsService,
+  ) {
     this.pollerService = pollerService;
+    this.paymentEvents = paymentEvents;
     this.openrouter = createOpenRouter({
       apiKey: ENV.OPENROUTER_API_KEY,
     });
 
     this.ticketAgent = new ToolLoopAgent({
       model: this.openrouter("meta-llama/llama-3.3-70b-instruct"),
-      stopWhen: stepCountIs(10), // stop after 10 steps
-      instructions: "",
+      stopWhen: [stepCountIs(10)],
+      instructions: `You are a WireAgent. You are responsible for purchasing tickets for a matches. If you're asked to purchase ticket and if you don't know match id fetch the matches using get_matches tool and then purchase the tickets using purchase_tickets tool. Don't make up match ids. Current date time is ${new Date().toString()}`,
       tools: this.getTools(),
     });
     this.commentaryAgent = new ToolLoopAgent({
@@ -80,19 +87,7 @@ summarizing what happened. Never call the tool more than once.`,
         },
       }),
       get_matches: getMatches(),
-      purchase_tickets: tool({
-        description: "Purchase tickets for a match by match ID",
-        inputSchema: z.object({
-          match_id: z.string().describe("The ID of the match"),
-        }),
-        execute: async ({ match_id }) => {
-          console.log("match_id", match_id);
-          return await Promise.resolve({
-            // TODO: Implement the logic to purchase the tickets
-            tickets: [],
-          });
-        },
-      }),
+      purchase_tickets: purchaseTickets(this.paymentEvents),
     };
   }
 }

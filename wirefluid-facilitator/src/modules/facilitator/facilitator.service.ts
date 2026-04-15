@@ -90,13 +90,17 @@ export class FacilitatorService implements OnModuleInit {
    * Returns the payment kinds this facilitator supports.
    */
   getSupported() {
-    return [
-      {
-        x402Version: 2,
-        scheme: "exact",
-        network: WIREFLUID_NETWORK,
-      },
-    ];
+    return {
+      kinds: [
+        {
+          x402Version: 2,
+          scheme: "exact",
+          network: WIREFLUID_NETWORK,
+        },
+      ],
+      extensions: [],
+      signers: {},
+    };
   }
 
   /**
@@ -107,6 +111,7 @@ export class FacilitatorService implements OnModuleInit {
     paymentPayload: PaymentPayload,
     paymentRequirements: PaymentRequirements,
   ) {
+    console.log(">>>> verify", paymentPayload, paymentRequirements);
     return this.facilitator.verify(paymentPayload, paymentRequirements);
   }
 
@@ -118,6 +123,7 @@ export class FacilitatorService implements OnModuleInit {
     paymentPayload: PaymentPayload,
     paymentRequirements: PaymentRequirements,
   ) {
+    console.log(">>>> settle", paymentPayload, paymentRequirements);
     return this.facilitator.settle(paymentPayload, paymentRequirements);
   }
 }
