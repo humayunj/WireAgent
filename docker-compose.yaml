@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     container_name: psl-ticket-backend
     ports:
-      - '30011:3001'
+      - '3001:3001'
     environment:
       - NODE_ENV=development
       - PORT=3001
@@ -40,6 +40,9 @@ services:
       - PORT=3000
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
       - AGENT_WALLET_PRIVATE_KEY=${AGENT_WALLET_PRIVATE_KEY}
+      - PRIVY_APP_ID=${API_SERVER_PRIVY_APP_ID}
+      - PRIVY_APP_SECRET=${API_SERVER_PRIVY_APP_SECRET}
+      - PSL_API_URL=${PSL_API_URL:-http://127.0.0.1:3001}
     networks:
       - psl-ticket-network
     restart: unless-stopped
