@@ -1,22 +1,23 @@
-FROM node:20-alpine AS base
+FROM node:22-alpine AS base
+# libc6-compat: fewer musl/glibc edge cases; python3/make/g++: node-gyp for native deps when prebuilds are missing (e.g. some ARM builds)
 WORKDIR /app
 
 FROM base AS deps
 COPY package*.json ./
-RUN npm install
+RUN npm ci --no-audit --no-fund
 
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
-FROM node:20-alpine AS prod
+FROM node:22-alpine AS prod
 WORKDIR /app
 ENV NODE_ENV=production
-
+RUN apk add --no-cache libc6-compat
 COPY package*.json ./
-RUN npm install --omit=dev
-
+COPY --from=deps /app/node_modules ./node_modules
+RUN npm prune --omit=dev
 COPY --from=build /app/dist ./dist
 
 EXPOSE 3000
