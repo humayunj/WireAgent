@@ -38,7 +38,7 @@ services:
       - NODE_ENV=development
       - PORT=3001
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/psl-ticket?schema=public
-      - FACILITATOR_URL=http://facilitator:3000/facilitator
+      - FACILITATOR_URL=http://facilitator:3002/facilitator
       - PAY_TO_ADDRESS=0x0000000000000000000000000000000000000000
       - PKR_TOKEN_ADDRESS=0x0000000000000000000000000000000000000000
       - X402_BYPASS=false
