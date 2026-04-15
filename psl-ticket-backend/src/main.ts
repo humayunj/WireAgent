@@ -13,9 +13,10 @@ import {
 import { computeTicketPrice } from './commons/helper';
 import * as express from 'express';
 import { PRICE_COMMENTARY } from './commons/prices';
+import { ENV } from './config/ENV';
 
 const facilitatorClient = new HTTPFacilitatorClient({
-  url: process.env.FACILITATOR_URL as string,
+  url: ENV.FACILITATOR_URL,
 });
 
 async function bootstrap(): Promise<void> {
@@ -23,10 +24,7 @@ async function bootstrap(): Promise<void> {
 
   app.use(express.json());
 
-  const x402Bypass =
-    process.env.X402_BYPASS === 'true' || process.env.X402_BYPASS === '1';
-
-  if (!x402Bypass) {
+  if (!ENV.X402_BYPASS) {
     app.use(
       paymentMiddleware(
         {
@@ -52,7 +50,7 @@ async function bootstrap(): Promise<void> {
                 return { asset: PKR_TOKEN_ADDRESS, amount: `${total}` };
               },
               network: WIREFLUID_TESTNET_NETWORK,
-              payTo: process.env.PAY_TO_ADDRESS as string,
+              payTo: ENV.PAY_TO_ADDRESS,
               extra: PKR_ASSET.domain,
             },
 
@@ -69,7 +67,7 @@ async function bootstrap(): Promise<void> {
                 };
               },
               network: WIREFLUID_TESTNET_NETWORK,
-              payTo: process.env.PAY_TO_ADDRESS as string,
+              payTo: ENV.PAY_TO_ADDRESS,
               extra: PKR_ASSET.domain,
             },
             description: 'Stream commentary for a single ball (SSE)',
@@ -105,7 +103,7 @@ async function bootstrap(): Promise<void> {
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api-docs', app, document);
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(ENV.PORT);
 }
 
 void bootstrap();

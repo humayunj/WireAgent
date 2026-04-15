@@ -1,34 +1,20 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Injectable } from '@nestjs/common';
 import { createOpenRouter, OpenRouterProvider } from '@openrouter/ai-sdk-provider';
 import { streamText } from 'ai';
 import { MatchResponseDto } from './dto/match-response.dto';
 import { BallDeliveryEvent, ScoresService } from './scores.service';
+import { ENV } from '../config/ENV';
 
 @Injectable()
 export class MatchCommentaryService {
   private readonly openrouter: OpenRouterProvider;
   private readonly modelId: string;
 
-  constructor(
-    private readonly config: ConfigService,
-    private readonly scoresService: ScoresService,
-  ) {
-    const apiKey = this.config.get<string>('OPENROUTER_API_KEY');
+  constructor(private readonly scoresService: ScoresService) {
     this.openrouter = createOpenRouter({
-      apiKey: apiKey ?? '',
+      apiKey: ENV.OPENROUTER_API_KEY,
     });
-    this.modelId =
-      this.config.get<string>('OPENROUTER_MODEL') ?? 'openai/gpt-4o-mini';
-  }
-
-  assertOpenRouterConfigured(): void {
-    const key = this.config.get<string>('OPENROUTER_API_KEY');
-    if (!key?.trim()) {
-      throw new ServiceUnavailableException(
-        'Commentary is unavailable: OPENROUTER_API_KEY is not set.',
-      );
-    }
+    this.modelId = ENV.OPENROUTER_MODEL;
   }
 
   buildBallDelivery(
@@ -44,8 +30,6 @@ export class MatchCommentaryService {
     ball: BallDeliveryEvent,
     onToken: (token: string) => void,
   ): Promise<void> {
-    this.assertOpenRouterConfigured();
-
     const systemPrompt = `You are an exciting PSL cricket commentator broadcasting live on TV.
 Rules:
 - Write exactly ONE or TWO short punchy sentences for this ball only.

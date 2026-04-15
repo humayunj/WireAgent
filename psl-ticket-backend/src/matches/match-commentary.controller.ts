@@ -82,8 +82,6 @@ export class MatchCommentaryController {
       );
     }
 
-    this.matchCommentaryService.assertOpenRouterConfigured();
-
     return defer(() =>
       from(this.matchesService.findOne(matchId)).pipe(
         mergeMap((match) => this.runSingleBallCommentary$(match, over, ball)),
