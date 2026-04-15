@@ -4,7 +4,7 @@ WORKDIR /app
 
 FROM base AS deps
 COPY package*.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm install --legacy-peer-deps --ignore-scripts
 
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
@@ -14,10 +14,10 @@ RUN npm run build
 FROM node:22-alpine AS prod
 WORKDIR /app
 ENV NODE_ENV=production
-RUN apk add --no-cache libc6-compat
+
 COPY package*.json ./
-COPY --from=deps /app/node_modules ./node_modules
-RUN npm prune --omit=dev
+RUN npm install --omit=dev --legacy-peer-deps --ignore-scripts
+
 COPY --from=build /app/dist ./dist
 
 EXPOSE 3000
