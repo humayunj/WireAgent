@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Payment } from "../../hooks/usePayments";
+import { formatUnits } from "viem";
 
 function ElapsedTimer({ startedAt }: { startedAt: number }) {
   const [elapsed, setElapsed] = useState(() =>
@@ -17,7 +18,7 @@ function ElapsedTimer({ startedAt }: { startedAt: number }) {
   const mins = Math.floor(elapsed / 60);
   const secs = elapsed % 60;
   return (
-    <span className="tabular-nums font-mono text-xs text-amber-400">
+    <span className="tabular-nums font-mono text-xs text-wire-amber">
       {mins > 0 && `${mins}m `}
       {secs}s
     </span>
@@ -30,55 +31,84 @@ function formatDuration(start: number, end: number) {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-const STATUS_STYLES = {
+const STATUS_CFG = {
   pending: {
-    dot: "bg-amber-400 animate-pulse",
-    badge: "text-amber-400 border-amber-400/30 bg-amber-400/10",
+    dot: "bg-wire-accent animate-pulse",
+    badge: "text-wire-accent-2 border-wire-accent/30 bg-wire-accent/10",
     label: "PROCESSING",
+    border: "border-wire-accent/20",
   },
   settled: {
-    dot: "bg-green-400",
-    badge: "text-green-400 border-green-400/30 bg-green-400/10",
+    dot: "bg-wire-green",
+    badge: "text-wire-green border-wire-green/30 bg-wire-green/10",
     label: "SETTLED",
+    border: "border-wire-green/20",
   },
   failed: {
-    dot: "bg-red-400",
-    badge: "text-red-400 border-red-400/30 bg-red-400/10",
+    dot: "bg-wire-red",
+    badge: "text-wire-red border-wire-red/30 bg-wire-red/10",
     label: "FAILED",
+    border: "border-wire-red/20",
   },
 } as const;
 
 export function PaymentCard({ payment }: { payment: Payment }) {
-  const style = STATUS_STYLES[payment.status];
+  const cfg = STATUS_CFG[payment.status];
 
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-zinc-800">
-        <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} />
-        <span className="text-xs font-semibold text-zinc-300">
-          Agent Payment
+    <div
+      className={`rounded-xl border bg-wire-surface overflow-hidden animate-slide-up ${cfg.border}`}
+    >
+      {payment.status === "pending" && (
+        <div className="h-0.5 bg-gradient-to-r from-transparent via-wire-accent to-transparent animate-shimmer" />
+      )}
+
+      <div className="flex items-center gap-2 px-3 py-2.5">
+        <span className={`w-2 h-2 rounded-full shrink-0 ${cfg.dot}`} />
+        <span className="text-xs font-medium text-wire-text">
+          Agent WireFluid Payment
         </span>
         <span
-          className={`ml-auto text-[10px] font-mono px-2 py-0.5 rounded border ${style.badge}`}
+          className={`ml-auto text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded-full border ${cfg.badge}`}
         >
-          {style.label}
+          {cfg.label}
         </span>
       </div>
 
-      <div className="px-4 py-3 space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-zinc-500">Amount</span>
-          <span className="text-sm font-semibold text-white">
-            PKR {Intl.NumberFormat("en-PK").format(payment.amount)}
+      <div className="px-3 pb-3 space-y-1.5">
+        <div className="flex items-baseline justify-between">
+          <span className="text-[11px] text-wire-muted">Amount</span>
+          <span className="text-sm font-semibold text-white tabular-nums">
+            PKR{" "}
+            {Intl.NumberFormat("en-PK").format(
+              Number(formatUnits(BigInt(payment.amount), 6)),
+            )}
           </span>
+        </div>
+        <div className="flex items-baseline justify-between">
+          <span className="text-[11px] text-wire-muted">To</span>
+
+          <a
+            className="text-xs font-mono text-white tabular-nums"
+            href={`https://wirefluidscan.com/address/${payment.payTo}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {payment.payTo
+              ? `${payment.payTo.slice(0, 10)}..${payment.payTo.slice(-8)}`
+              : "NA"}
+          </a>
         </div>
 
         <div className="flex items-center justify-between">
-          <span className="text-xs text-zinc-500">Duration</span>
+          <span className="text-[11px] text-wire-muted">Time</span>
           {payment.status === "pending" ? (
             <ElapsedTimer startedAt={payment.startedAt} />
           ) : payment.settledAt ? (
-            <span className="text-xs font-mono text-green-400">
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-wire-green">
+              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+              </svg>
               {formatDuration(payment.startedAt, payment.settledAt)}
             </span>
           ) : null}
@@ -87,27 +117,26 @@ export function PaymentCard({ payment }: { payment: Payment }) {
         {payment.items.map((item, i) => (
           <div
             key={i}
-            className="flex items-center justify-between text-xs text-zinc-400"
+            className="flex items-center justify-between text-[11px] text-wire-muted"
           >
             <span className="truncate">{item.matchId}</span>
-            <span className="shrink-0 ml-2">
+            <span className="shrink-0 ml-2 text-wire-text">
               {item.qty}x {item.tier}
             </span>
           </div>
         ))}
 
-        {payment.txHash && (
-          <div className="pt-1 border-t border-zinc-800">
-            <span className="text-[10px] text-zinc-600 break-all font-mono">
-              tx:{" "}
-              <a
-                href={`https://wirefluidscan.com/tx/${payment.txHash}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {payment.txHash.slice(0, 10)}...{payment.txHash.slice(-10)}
-              </a>
-            </span>
+        {payment.settlement?.transaction && (
+          <div className="pt-1.5 border-t border-wire-border">
+            <a
+              href={`https://wirefluidscan.com/tx/${payment.settlement.transaction}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[10px] text-wire-accent-2/60 hover:text-wire-accent-2 break-all font-mono transition-colors"
+            >
+              WireFluid Tx: {payment.settlement.transaction.slice(0, 10)}...
+              {payment.settlement.transaction?.slice(-8)}
+            </a>
           </div>
         )}
       </div>

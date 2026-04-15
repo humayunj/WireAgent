@@ -1,5 +1,6 @@
 import {
   CanActivate,
+  createParamDecorator,
   ExecutionContext,
   Injectable,
   UnauthorizedException,
@@ -27,7 +28,8 @@ export class PrivyAuthGuard implements CanActivate {
     }
 
     try {
-      await client.utils().auth().verifyAccessToken(token);
+      const claims = await client.utils().auth().verifyAccessToken(token);
+      (req as any).privyUserId = claims.user_id;
       return true;
     } catch (err) {
       console.error("Invalid auth token:", err);
@@ -35,3 +37,10 @@ export class PrivyAuthGuard implements CanActivate {
     }
   }
 }
+
+export const PrivyUserId = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): string => {
+    const req = ctx.switchToHttp().getRequest<Request>();
+    return (req as any).privyUserId;
+  },
+);

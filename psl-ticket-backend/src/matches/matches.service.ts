@@ -10,23 +10,15 @@ import {
 export class MatchesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(
-    offset: number,
-    limit: number,
-  ): Promise<MatchesListResponseDto> {
+  async findAll(): Promise<MatchesListResponseDto> {
     const matches = await this.prisma.match.findMany({
-      skip: offset,
-      take: limit,
       include: { tournament: { select: { name: true } } },
       orderBy: { startsAt: 'asc' },
     });
 
-    const matchesCount = await this.prisma.match.count({
-      where: {},
-    });
     return {
       matches: matches.map((match) => this.toMatchResponse(match)),
-      total: matchesCount,
+      total: matches.length,
     };
   }
 

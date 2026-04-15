@@ -11,7 +11,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           theme: "dark",
           logo: undefined,
         },
-        loginMethods: ["email", "wallet"],
+        loginMethods: ["github", "google", "email", "wallet"],
         embeddedWallets: {
           ethereum: {
             createOnLogin: "users-without-wallets",

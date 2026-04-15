@@ -57,6 +57,9 @@ export function useAgent() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
 
+  const messagesRef = useRef<Message[]>(messages);
+  messagesRef.current = messages;
+
   // maps toolCallId → messageId, lives outside React state
   const toolMsgMap = useRef<Record<string, string>>({});
 
@@ -95,17 +98,36 @@ export function useAgent() {
         });
       });
 
+      // ── Build recent history for context ────────────────────────────
+      const history = messagesRef.current
+        .filter(
+          (m): m is Message & { text: string } =>
+            (m.role === "user" || m.role === "agent") &&
+            !!m.text &&
+            m.text.length > 0,
+        )
+        .slice(-6)
+        .map((m) => ({
+          role: m.role === "user" ? ("user" as const) : ("assistant" as const),
+          content: m.text,
+        }));
+
       // ── Open authenticated SSE connection ─────────────────────────
       const accessToken = await getAccessToken();
 
-      const url = `${import.meta.env.VITE_API_URL}/agent/run?prompt=${encodeURIComponent(prompt)}`;
+      const url = `${import.meta.env.VITE_API_URL}/agent/run`;
 
       const ctrl = new AbortController();
       abortRef.current = ctrl;
 
       fetchEventSource(url, {
+        method: "POST",
         signal: ctrl.signal,
-        headers: { Authorization: `Bearer ${accessToken}` },
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ prompt, history }),
         onmessage({ data }) {
           if (!data || data === "[DONE]") {
             if (data === "[DONE]") {
@@ -113,13 +135,20 @@ export function useAgent() {
               update((draft) => {
                 const msg = draft.find((m) => m.id === agentMsgId);
                 if (msg) msg.streaming = false;
+                for (const m of draft) {
+                  if (
+                    (m.role === "tool" || m.role === "x402") &&
+                    m.status === "pending"
+                  ) {
+                    m.status = "error";
+                  }
+                }
               });
               setBusy(false);
             }
             return;
           }
 
-          console.log(">>>>", data);
           let step;
           try {
             step = JSON.parse(data);
@@ -178,7 +207,6 @@ export function useAgent() {
                     if (tr.result?.txHash) msg.txHash = tr.result.txHash;
                   });
 
-                  // tickets come in as a separate block below the x402 block
                   if (tr.result?.tickets) {
                     update((draft) => {
                       draft.push({
@@ -193,7 +221,6 @@ export function useAgent() {
               break;
             }
             case "commentary-start": {
-              console.log("commentary-start", step);
               update((draft) => {
                 draft.push({
                   id: uuid(),
@@ -225,6 +252,14 @@ export function useAgent() {
             if (msg) {
               msg.streaming = false;
               msg.text = "Something went wrong.";
+            }
+            for (const m of draft) {
+              if (
+                (m.role === "tool" || m.role === "x402") &&
+                m.status === "pending"
+              ) {
+                m.status = "error";
+              }
             }
           });
           setBusy(false);

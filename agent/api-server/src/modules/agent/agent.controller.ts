@@ -1,74 +1,116 @@
-import {
-  Controller,
-  MessageEvent,
-  Query,
-  Sse,
-  UseGuards,
-} from "@nestjs/common";
-import { Observable, ReplaySubject, Subject } from "rxjs";
-import { PrivyAuthGuard } from "src/guards/privy-auth.guard";
-import { AgentService } from "./agent.service";
+import { Body, Controller, Get, Post, Res, UseGuards } from "@nestjs/common";
+import type { Response } from "express";
+import { PrivyAuthGuard, PrivyUserId } from "src/guards/privy-auth.guard";
+import { AgentWalletService } from "./agent-wallet.service";
+import { AgentService, HistoryMessage } from "./agent.service";
+
+interface RunAgentBody {
+  prompt: string;
+  history?: HistoryMessage[];
+}
 
 @Controller("agent")
 @UseGuards(PrivyAuthGuard)
 export class AgentController {
-  constructor(private readonly agentService: AgentService) {}
+  constructor(
+    private readonly agentService: AgentService,
+    private readonly walletService: AgentWalletService,
+  ) {}
 
-  @Sse("run")
-  runAgent(@Query("prompt") prompt: string): Observable<MessageEvent> {
-    const subject = new ReplaySubject<MessageEvent>();
+  @Get("wallet")
+  async getWallet(@PrivyUserId() userId: string) {
+    return this.walletService.getWalletInfo(userId);
+  }
 
-    const emit = (data: object) =>
-      subject.next({ data: JSON.stringify(data) } as MessageEvent);
+  @Post("faucet")
+  async faucet(@PrivyUserId() userId: string) {
+    return this.walletService.faucet(userId);
+  }
 
-    // run async to return the observable so nest can stream the response
-    (async () => {
-      try {
-        emit({ type: "start" });
+  @Post("run")
+  async runAgent(
+    @Body() body: RunAgentBody,
+    @PrivyUserId() userId: string,
+    @Res() res: Response,
+  ) {
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection", "keep-alive");
+    res.flushHeaders();
 
-        // check for commentary intent
-        const commentaryMatch = prompt.match(
-          /(?:commentary|live|ball.by.ball).*?([\w-]+vs[\w-]+|[\w-]+-vs-[\w-]+)/i,
-        );
-        if (commentaryMatch) {
-          // return early if commentary intent is found
-          console.log("commentary-start", commentaryMatch[1]);
-          emit({
-            type: "commentary-start",
-            matchId: commentaryMatch[1],
-          });
-          subject.next({ data: "[DONE]" });
-          subject.complete();
-          return; // return
-        }
+    const emit = (data: object | string) => {
+      const payload = typeof data === "string" ? data : JSON.stringify(data);
+      res.write(`data: ${payload}\n\n`);
+    };
 
-        const stream = await this.agentService.getAgent().stream({
-          prompt,
-          onStepFinish: (step) => {
-            if (step.toolCalls?.length) {
-              emit({ type: "tool-calls", toolCalls: step.toolCalls });
+    const { prompt, history } = body ?? {};
+
+    try {
+      emit({ type: "start" });
+
+      const { x402Fetch, httpClient } =
+        await this.walletService.buildX402Fetch(userId);
+      const agent = this.agentService.createAgent(x402Fetch, httpClient);
+      const stream = await agent.stream(
+        this.agentService.buildPrompt(prompt, history),
+      );
+
+      const toolNameByCallId = new Map<string, string>();
+
+      for await (const chunk of stream.fullStream) {
+        switch (chunk.type) {
+          case "tool-call":
+            toolNameByCallId.set(chunk.toolCallId, chunk.toolName);
+            emit({
+              type: "tool-calls",
+              toolCalls: [
+                {
+                  toolCallId: chunk.toolCallId,
+                  toolName: chunk.toolName,
+                  args: chunk.input,
+                },
+              ],
+            });
+            break;
+          case "tool-result":
+            emit({
+              type: "tool-results",
+              toolResults: [
+                {
+                  toolCallId: chunk.toolCallId,
+                  result: chunk.output,
+                },
+              ],
+            });
+
+            if (
+              toolNameByCallId.get(chunk.toolCallId) === "get_live_commentary"
+            ) {
+              const output = chunk.output as { matchId?: string };
+              if (output?.matchId) {
+                emit({
+                  type: "commentary-start",
+                  matchId: output.matchId,
+                });
+              }
             }
-            if (step.toolResults?.length) {
-              emit({ type: "tool-results", toolResults: step.toolResults });
-            }
-          },
-        });
-
-        for await (const chunk of stream.textStream) {
-          emit({ type: "token", token: chunk });
+            break;
+          case "text-delta":
+            emit({ type: "token", token: chunk.text });
+            break;
         }
-
-        subject.next({ data: "[DONE]" } as MessageEvent);
-        subject.complete();
-      } catch (error) {
-        console.error("Error", error);
-        subject.error(error);
       }
-    })().catch((error) => {
-      console.error("Error", error);
-      subject.error(error);
-    });
 
-    return subject.asObservable();
+      emit("[DONE]");
+      res.end();
+    } catch (error) {
+      console.error("Error", error);
+      emit({
+        type: "error",
+        message: error instanceof Error ? error.message : String(error),
+      });
+      emit("[DONE]");
+      res.end();
+    }
   }
 }

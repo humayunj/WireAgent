@@ -9,8 +9,10 @@ export interface Payment {
   id: string;
   status: PaymentStatus;
   items: { matchId: string; qty: number; tier: string }[];
-  amount: number;
-  txHash?: string;
+  amount: string;
+  payTo?: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  settlement: any;
   startedAt: number;
   settledAt?: number;
 }
@@ -35,6 +37,13 @@ export function usePayments() {
     fetchEventSource(url, {
       signal: ctrl.signal,
       headers: { Authorization: `Bearer ${accessToken}` },
+      openWhenHidden: true,
+      async onopen(res) {
+        if (res.ok) return;
+        if (res.status === 401 || res.status === 403) {
+          throw new Error("Unauthorized");
+        }
+      },
       onmessage({ data }) {
         if (!data) return;
 
@@ -42,8 +51,9 @@ export function usePayments() {
           id: string;
           type: string;
           items: { matchId: string; qty: number; tier: string }[];
-          amount: number;
-          txHash?: string;
+          amount: string;
+          payTo?: string;
+          settlement?: unknown;
           result?: unknown;
           timestamp: number;
         };
@@ -61,7 +71,9 @@ export function usePayments() {
                 status: "pending",
                 items: event.items,
                 amount: event.amount,
+                payTo: event.payTo,
                 startedAt: event.timestamp,
+                settlement: undefined,
               });
             });
             break;
@@ -71,7 +83,7 @@ export function usePayments() {
               const p = draft.find((p) => p.id === event.id);
               if (p) {
                 p.status = "settled";
-                p.txHash = event.txHash;
+                p.settlement = event.settlement;
                 p.settledAt = event.timestamp;
               }
             });
@@ -90,8 +102,8 @@ export function usePayments() {
         }
       },
       onerror(err) {
-        console.error("Payment SSE error", err);
-        throw err;
+        console.warn("Payment SSE disconnected, retrying…", err);
+        // returning (not throwing) lets fetchEventSource auto-retry
       },
     });
   }, [getAccessToken]);

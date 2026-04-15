@@ -1,16 +1,8 @@
-import {
-  Controller,
-  DefaultValuePipe,
-  Get,
-  Param,
-  ParseIntPipe,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
 import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
-  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import {
@@ -26,14 +18,9 @@ export class MatchesController {
 
   @Get()
   @ApiOperation({ summary: 'List all matches' })
-  @ApiQuery({ name: 'offset', type: Number, required: false, default: 0 })
-  @ApiQuery({ name: 'limit', type: Number, required: false, default: 10 })
   @ApiOkResponse({ type: MatchesListResponseDto })
-  findAll(
-    @Query('offset', new DefaultValuePipe('0'), ParseIntPipe) offset: number,
-    @Query('limit', new DefaultValuePipe('10'), ParseIntPipe) limit: number,
-  ): Promise<MatchesListResponseDto> {
-    return this.matchesService.findAll(offset, limit);
+  findAll(): Promise<MatchesListResponseDto> {
+    return this.matchesService.findAll();
   }
 
   @Get(':id')

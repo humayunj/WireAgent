@@ -1,1 +1,161 @@
 @import "tailwindcss";
+
+@theme {
+  --color-wire-bg: #06060c;
+  --color-wire-surface: #0d0d16;
+  --color-wire-surface-2: #13131f;
+  --color-wire-border: #1e1e2e;
+  --color-wire-border-2: #2a2a3d;
+  --color-wire-text: #e4e4ed;
+  --color-wire-muted: #6b6b80;
+  --color-wire-accent: #7c5cfc;
+  --color-wire-accent-2: #a78bfa;
+  --color-wire-green: #34d399;
+  --color-wire-amber: #fbbf24;
+  --color-wire-red: #f87171;
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes tool-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(124, 92, 252, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(124, 92, 252, 0);
+  }
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@utility animate-slide-up {
+  animation: slide-up 0.3s ease-out both;
+}
+
+@utility animate-fade-in {
+  animation: fade-in 0.2s ease-out both;
+}
+
+@utility animate-shimmer {
+  background-size: 200% 100%;
+  animation: shimmer 2s linear infinite;
+}
+
+@utility animate-tool-pulse {
+  animation: tool-pulse 2s ease-in-out infinite;
+}
+
+@utility animate-spin-slow {
+  animation: spin-slow 3s linear infinite;
+}
+
+body {
+  background: var(--color-wire-bg);
+  color: var(--color-wire-text);
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-wire-border-2);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-wire-muted);
+}
+
+.logo .bg-dark {
+  fill: #161a2a;
+}
+.wire-teal {
+  stroke: #34edbc;
+  fill: none;
+  stroke-linecap: round;
+}
+.wire-blue {
+  stroke: #60a5fa;
+  fill: none;
+  stroke-linecap: round;
+}
+.wire-purple {
+  stroke: #a78bfa;
+  fill: none;
+  stroke-linecap: round;
+}
+.glow-teal {
+  fill: #34edbc;
+}
+.glow-blue {
+  fill: #60a5fa;
+}
+.glow-purple {
+  fill: #a78bfa;
+}
+.text-main {
+  fill: #ffffff;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+.text-accent {
+  fill: #34edbc;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+.node-dot {
+  fill: #34edbc;
+}
+.node-blue {
+  fill: #60a5fa;
+}
+.dim {
+  opacity: 0.2;
+}
+.dim2 {
+  opacity: 0.12;
+}

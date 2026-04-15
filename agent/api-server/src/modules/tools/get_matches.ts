@@ -4,32 +4,22 @@ import { z } from "zod";
 
 export const getMatches = () =>
   tool({
-    description: "Fetch paginated list of available PSL matches with pricing",
-    inputSchema: z.object({
-      offset: z.coerce
-        .number()
-        .optional()
-        .default(0)
-        .describe("The offset of the matches to fetch"),
-      limit: z.coerce
-        .number()
-        .optional()
-        .default(10)
-        .describe("The limit of the matches to fetch"),
-    }),
+    description: "Fetch all available PSL matches with pricing.",
+    inputSchema: z.object({}),
     outputSchema: z.object({
-      total: z.number().describe("The total number of matches"),
+      total: z.number().describe("The total number of matches in the database"),
       matches: z.array(z.object()),
     }),
-    execute: async ({ offset, limit }) => {
+    execute: async () => {
       try {
-        console.log("Fetching matches with offset", offset, "and limit", limit);
-        const res = await fetch(
-          ENV.PSL_API_URL + `/matches?offset=${offset}&limit=${limit}`,
-        ).then((res) => res.json());
+        console.log("Fetching matches");
+        const res = await fetch(ENV.PSL_API_URL + `/matches`).then((res) =>
+          res.json(),
+        );
         return res;
       } catch (error) {
-        console.error("Error fetching matches", error);
+        console.error("Error fetching matches");
+        console.log(error);
         return {
           error: true,
           message: "Error fetching matches",

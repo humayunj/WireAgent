@@ -68,13 +68,20 @@ export function useCommentary() {
         signal: ctrl.signal,
         headers: { Authorization: `Bearer ${token}` },
         onmessage({ data }) {
-          if (data === "[DONE]") {
-            ctrl.abort();
-            setIsLive(false);
+          if (!data || data === "[DONE]") {
+            if (data === "[DONE]") {
+              ctrl.abort();
+              setIsLive(false);
+            }
             return;
           }
 
-          const evt = JSON.parse(data);
+          let evt;
+          try {
+            evt = JSON.parse(data);
+          } catch {
+            return;
+          }
 
           switch (evt.type) {
             // ── Raw ball data arrives instantly ─────────────────────

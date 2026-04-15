@@ -1,0 +1,16 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Agent {
+  id          String   @id @default(cuid())
+  privyUserId String   @unique @map("privy_user_id")
+  privateKey  String   @map("private_key")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("agents")
+}

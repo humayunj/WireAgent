@@ -28,6 +28,6 @@ export function computeTicketPrice(
 
     return sum + BigInt(item.qty) * BigInt(TIER_PRICES[item.tier]);
   }, BigInt(0));
-  console.log('>>>> total', total);
+  console.log('total', total);
   return total;
 }

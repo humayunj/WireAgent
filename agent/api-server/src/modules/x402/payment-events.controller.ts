@@ -11,10 +11,7 @@ export class PaymentEventsController {
   @Sse("events")
   stream(): Observable<MessageEvent> {
     return this.paymentEvents.stream$.pipe(
-      map(
-        (event) =>
-          ({ data: JSON.stringify(event) }) as MessageEvent,
-      ),
+      map((event) => ({ data: JSON.stringify(event) }) as MessageEvent),
     );
   }
 }

@@ -1,12 +1,17 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { httpClient, x402Fetch } from "../x402/x402.client";
+import type { x402HTTPClient } from "@x402/fetch";
 import { ENV } from "src/config/ENV";
 import { PaymentEventsService } from "../x402/payment-events.service";
 
-export const purchaseTickets = (paymentEvents: PaymentEventsService) =>
+export const purchaseTickets = (
+  paymentEvents: PaymentEventsService,
+  x402Fetch: typeof globalThis.fetch,
+  httpClient: x402HTTPClient,
+) =>
   tool({
-    description: "Purchase PSL tickets via x402 payment on WireFluid",
+    description:
+      "Purchase PSL tickets via x402 payment on WireFluid. The amount/price in output has 6 right most digits for decimals so 1000000 means 1 PKR and 3000000000 means 3000 PKR and so on.",
     inputSchema: z.object({
       items: z
         .array(
@@ -21,21 +26,36 @@ export const purchaseTickets = (paymentEvents: PaymentEventsService) =>
         .describe("The items to purchase"),
     }),
     execute: async ({ items }) => {
-      const paymentId = crypto.randomUUID();
-      const amount = items.reduce(
-        (sum, i) => sum + i.qty * (i.tier === "vip" ? 900 : 500),
-        0,
-      );
-
-      paymentEvents.emit({
-        id: paymentId,
-        type: "payment_started",
-        items,
-        amount,
-        timestamp: Date.now(),
-      });
-
+      let amount: string = "0";
+      let payTo: string = "NA";
       try {
+        const probeResponse = await fetch(ENV.PSL_API_URL + "/tickets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(items),
+        });
+
+        if (probeResponse.status === 402) {
+          const paymentHeader = probeResponse.headers.get("PAYMENT-REQUIRED");
+          if (paymentHeader) {
+            const requirements = JSON.parse(atob(paymentHeader));
+            amount = requirements.accepts?.[0]?.amount;
+            payTo = requirements.accepts?.[0]?.payTo;
+          }
+        }
+
+        const paymentId = crypto.randomUUID();
+
+        paymentEvents.emit({
+          id: paymentId,
+          type: "payment_started",
+          items,
+          amount,
+          payTo,
+          settlement: undefined,
+          timestamp: Date.now(),
+        });
+
         const res = await x402Fetch(ENV.PSL_API_URL + "/tickets", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -44,12 +64,13 @@ export const purchaseTickets = (paymentEvents: PaymentEventsService) =>
 
         if (!res.ok) {
           const errBody = await res.json().catch(() => ({}));
-          console.error(`>>>> x402 request failed [${res.status}]`, errBody);
+          console.error(`x402 request failed [${res.status}]`, errBody);
           paymentEvents.emit({
             id: paymentId,
             type: "payment_failed",
             items,
             amount,
+            settlement: undefined,
             timestamp: Date.now(),
           });
           return {
@@ -61,15 +82,16 @@ export const purchaseTickets = (paymentEvents: PaymentEventsService) =>
           };
         }
 
-        let txHash: string | undefined;
+        let settlement:
+          | ReturnType<typeof httpClient.getPaymentSettleResponse>
+          | undefined;
         try {
-          const settlement = httpClient.getPaymentSettleResponse((name) =>
+          settlement = httpClient.getPaymentSettleResponse((name) =>
             res.headers.get(name),
           );
-          txHash = settlement?.transaction;
         } catch {
           console.warn(
-            ">>>> settlement header missing — payment may have succeeded without on-chain settlement",
+            "settlement header missing — payment may have succeeded without on-chain settlement",
           );
         }
 
@@ -80,24 +102,25 @@ export const purchaseTickets = (paymentEvents: PaymentEventsService) =>
           type: "payment_settled",
           items,
           amount,
-          txHash,
+          settlement: settlement,
           result: awaitedRes,
           timestamp: Date.now(),
         });
 
         return {
-          ...awaitedRes,
-          ...(txHash && { txHash }),
+          tickets: awaitedRes,
+          ...(settlement && { settlement }),
         };
       } catch (error) {
         paymentEvents.emit({
-          id: paymentId,
+          id: crypto.randomUUID(),
           type: "payment_failed",
           items,
+          settlement: undefined,
           amount,
           timestamp: Date.now(),
         });
-        console.error(">>>> error", error);
+        console.error("error", error);
         throw error;
       }
     },

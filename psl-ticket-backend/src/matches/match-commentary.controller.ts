@@ -14,7 +14,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { defer, from, mergeMap, Observable, Subject } from 'rxjs';
+import { defer, from, mergeMap, Observable, ReplaySubject } from 'rxjs';
 import { MatchResponseDto } from './dto/match-response.dto';
 import { MatchCommentaryService } from './match-commentary.service';
 import { MatchesService } from './matches.service';
@@ -30,10 +30,9 @@ export class MatchCommentaryController {
     private readonly matchCommentaryService: MatchCommentaryService,
   ) {}
 
- 
   // SSE: one ball event (JSON), then streamed narration tokens, then narration-done, then [DONE].
   // Protected by x402 (see main.ts).
-  
+
   @Sse(':matchId/commentary/stream')
   @ApiProduces('text/event-stream')
   @ApiOperation({
@@ -78,16 +77,16 @@ export class MatchCommentaryController {
       );
     }
     if (!Number.isFinite(ball) || ball < 1 || ball > 6) {
-      throw new BadRequestException('Query "ball" must be an integer from 1 to 6');
+      throw new BadRequestException(
+        'Query "ball" must be an integer from 1 to 6',
+      );
     }
 
     this.matchCommentaryService.assertOpenRouterConfigured();
 
     return defer(() =>
       from(this.matchesService.findOne(matchId)).pipe(
-        mergeMap((match) =>
-          this.runSingleBallCommentary$(match, over, ball),
-        ),
+        mergeMap((match) => this.runSingleBallCommentary$(match, over, ball)),
       ),
     );
   }
@@ -97,7 +96,7 @@ export class MatchCommentaryController {
     over: number,
     ball: number,
   ): Observable<MessageEvent> {
-    const subject = new Subject<MessageEvent>();
+    const subject = new ReplaySubject<MessageEvent>();
 
     const emit = (data: object | string) =>
       subject.next({

@@ -5,10 +5,12 @@ export interface PaymentEvent {
   id: string;
   type: "payment_started" | "payment_settled" | "payment_failed";
   items: { matchId: string; qty: number; tier: string }[];
-  amount: number;
+  payTo?: string;
+  amount: string;
   txHash?: string;
   result?: unknown;
   timestamp: number;
+  settlement: any;
 }
 
 @Injectable()

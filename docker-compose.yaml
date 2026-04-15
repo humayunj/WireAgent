@@ -38,11 +38,17 @@ services:
       - '3000:3000'
     environment:
       - PORT=3000
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/wireagent?schema=public
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
-      - AGENT_WALLET_PRIVATE_KEY=${AGENT_WALLET_PRIVATE_KEY}
+      - ADMIN_PRIVATE_KEY=${ADMIN_PRIVATE_KEY}
       - PRIVY_APP_ID=${API_SERVER_PRIVY_APP_ID}
       - PRIVY_APP_SECRET=${API_SERVER_PRIVY_APP_SECRET}
       - PSL_API_URL=${PSL_API_URL:-http://127.0.0.1:3001}
+      - WIREFLUID_RPC_URL=${WIREFLUID_RPC_URL:-https://evm.wirefluid.com}
+      - PKR_TOKEN_ADDRESS=${PKR_TOKEN_ADDRESS}
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - psl-ticket-network
     restart: unless-stopped
@@ -86,6 +92,7 @@ services:
       - '5432:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
     networks:
       - psl-ticket-network
     restart: unless-stopped

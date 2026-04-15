@@ -12,6 +12,7 @@ import {
 } from './commons/constants';
 import { computeTicketPrice } from './commons/helper';
 import * as express from 'express';
+import { PRICE_COMMENTARY } from './commons/prices';
 
 const facilitatorClient = new HTTPFacilitatorClient({
   url: process.env.FACILITATOR_URL as string,
@@ -37,7 +38,7 @@ async function bootstrap(): Promise<void> {
                   | { qty: number; tier: string }[]
                   | undefined;
 
-                console.log('>>>> body', body);
+                console.log('body', body);
                 if (!Array.isArray(body) || body.length === 0) {
                   throw new BadRequestException('Empty request');
                 }
@@ -57,6 +58,22 @@ async function bootstrap(): Promise<void> {
 
             description: 'Purchase PSL tickets',
             mimeType: 'application/json',
+          },
+          'GET /matches/:matchId/commentary/stream': {
+            accepts: {
+              scheme: 'exact',
+              price: () => {
+                return {
+                  asset: PKR_TOKEN_ADDRESS,
+                  amount: `${PRICE_COMMENTARY}`,
+                };
+              },
+              network: WIREFLUID_TESTNET_NETWORK,
+              payTo: process.env.PAY_TO_ADDRESS as string,
+              extra: PKR_ASSET.domain,
+            },
+            description: 'Stream commentary for a single ball (SSE)',
+            mimeType: 'text/event-stream',
           },
         },
         new x402ResourceServer(facilitatorClient).register(
