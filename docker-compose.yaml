@@ -43,7 +43,7 @@ services:
       - PKR_TOKEN_ADDRESS=${PKR_TOKEN_ADDRESS}
       - X402_BYPASS=false
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
-      - OPENROUTER_MODEL=meta-llama/llama-3.3-70b-instruct
+      - OPENROUTER_MODEL=openai/gpt-4o-mini
     depends_on:
       postgres:
         condition: service_healthy
