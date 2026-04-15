@@ -1,20 +1,48 @@
 services:
-  app:
+  psl-ticket-backend:
     build:
-      context: .
+      context: ./psl-ticket-backend
       dockerfile: Dockerfile
-      target: production
-    container_name: psl-ticket-app
+    container_name: psl-ticket-backend
     ports:
-      - '3000:3000'
+      - '3001:3001'
     environment:
       - NODE_ENV=development
-      - PORT=3000
+      - PORT=3001
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/psl-ticket?schema=public
-
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - psl-ticket-network
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://localhost:3001/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  agent-api-server:
+    build:
+      context: ./agent/api-server
+      dockerfile: Dockerfile
+    container_name: agent-api-server
+    ports:
+      - '3000:3000'
+    environment:
+      - PORT=3000
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - AGENT_WALLET_PRIVATE_KEY=${AGENT_WALLET_PRIVATE_KEY}
+      - PRIVY_APP_ID=${API_SERVER_PRIVY_APP_ID}
+      - PRIVY_APP_SECRET=${API_SERVER_PRIVY_APP_SECRET}
+      - PSL_API_URL=${PSL_API_URL:-http://127.0.0.1:3001}
     networks:
       - psl-ticket-network
     restart: unless-stopped
@@ -31,9 +59,24 @@ services:
       retries: 3
       start_period: 40s
 
+  agent-frontend:
+    build:
+      context: ./agent/frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://127.0.0.1:3000}
+        VITE_PRIVY_APP_ID: ${VITE_PRIVY_APP_ID:-}
+        VITE_PRIVY_CLIENT_ID: ${VITE_PRIVY_CLIENT_ID:-}
+    container_name: agent-frontend
+    ports:
+      - '5173:80'
+    networks:
+      - psl-ticket-network
+    restart: unless-stopped
+
   postgres:
     image: postgres:15-alpine
-    container_name: psl-ticket-db
+    container_name: psl-ticket
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -62,12 +105,6 @@ services:
       - '8081:8080'
     networks:
       - psl-ticket-network
-    healthcheck:
-      test: ['CMD', 'curl', '-f', 'http://localhost:8080']
-      interval: 30s
-      timeout: 10s
-      retries: 3
-
 
 networks:
   psl-ticket-network:

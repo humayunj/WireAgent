@@ -21,45 +21,54 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
 
   app.use(express.json());
-  app.use(
-    paymentMiddleware(
-      {
-        'POST /tickets': {
-          accepts: {
-            scheme: 'exact',
-            price: (ctx) => {
-              const body = ctx.adapter.getBody?.() as
-                | { qty: number; tier: string }[]
-                | undefined;
 
-              console.log('>>>> body', body);
-              if (!Array.isArray(body) || body.length === 0) {
-                throw new BadRequestException('Empty request');
-              }
+  const x402Bypass =
+    process.env.X402_BYPASS === 'true' || process.env.X402_BYPASS === '1';
 
-              const total = computeTicketPrice(body);
+  if (!x402Bypass) {
+    app.use(
+      paymentMiddleware(
+        {
+          'POST /tickets': {
+            accepts: {
+              scheme: 'exact',
+              price: (ctx) => {
+                const body = ctx.adapter.getBody?.() as
+                  | { qty: number; tier: string }[]
+                  | undefined;
 
-              if (total === 0n) {
-                throw new BadRequestException('Invalid items');
-              }
+                console.log('>>>> body', body);
+                if (!Array.isArray(body) || body.length === 0) {
+                  throw new BadRequestException('Empty request');
+                }
 
-              return { asset: PKR_TOKEN_ADDRESS, amount: `${total}` };
+                const total = computeTicketPrice(body);
+
+                if (total === 0n) {
+                  throw new BadRequestException('Invalid items');
+                }
+
+                return { asset: PKR_TOKEN_ADDRESS, amount: `${total}` };
+              },
+              network: WIREFLUID_TESTNET_NETWORK,
+              payTo: process.env.PAY_TO_ADDRESS as string,
+              extra: PKR_ASSET.domain,
             },
-            network: WIREFLUID_TESTNET_NETWORK,
-            payTo: process.env.PAY_TO_ADDRESS as string,
-            extra: PKR_ASSET.domain,
-          },
 
-          description: 'Purchase PSL tickets',
-          mimeType: 'application/json',
+            description: 'Purchase PSL tickets',
+            mimeType: 'application/json',
+          },
         },
-      },
-      new x402ResourceServer(facilitatorClient).register(
-        WIREFLUID_TESTNET_NETWORK,
-        new ExactEvmScheme(),
+        new x402ResourceServer(facilitatorClient).register(
+          WIREFLUID_TESTNET_NETWORK,
+          new ExactEvmScheme(),
+        ),
       ),
-    ),
-  );
+    );
+  } else {
+    console.log('[WARN] X402 bypass enabled');
+  }
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
