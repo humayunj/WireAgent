@@ -98,7 +98,7 @@ export const LiveCommentary = forwardRef<LiveCommentaryHandle, Props>(
 
 // ── Individual ball card ───────────────────────────────────────────
 function BallCard({ entry }: { entry: CommentaryEntry }) {
-  const { ball, payment, _score, narration, narrating } = entry;
+  const { ball, payment, narration, narrating } = entry;
 
   const runsBadgeClass = ball.wicket
     ? "runs-badge wicket"

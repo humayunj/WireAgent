@@ -3,7 +3,7 @@ import type { MessageStatus } from "../../hooks/useAgent";
 interface Props {
   toolName: string;
   status: MessageStatus;
-  result?: unknown;
+  result?: any;
 }
 
 const TOOL_LABELS: Record<string, string> = {
