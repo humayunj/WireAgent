@@ -1,5 +1,4 @@
 FROM node:22-alpine AS base
-# libc6-compat: fewer musl/glibc edge cases; python3/make/g++: node-gyp for native deps when prebuilds are missing (e.g. some ARM builds)
 WORKDIR /app
 
 FROM base AS deps
@@ -9,6 +8,7 @@ RUN npm install --legacy-peer-deps --ignore-scripts
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+RUN npx prisma generate
 RUN npm run build
 
 FROM node:22-alpine AS prod
@@ -19,7 +19,10 @@ COPY package*.json ./
 RUN npm install --omit=dev --legacy-peer-deps --ignore-scripts
 
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/generated ./generated
+COPY --from=build /app/prisma ./prisma
+COPY --from=build /app/prisma.config.ts ./
 
 EXPOSE 3000
 
-CMD ["node", "dist/main.js"]
+CMD sh -c "npx prisma migrate deploy && node dist/main.js"
