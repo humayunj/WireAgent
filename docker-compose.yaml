@@ -1,4 +1,32 @@
 services:
+  facilitator:
+    build:
+      context: ./wirefluid-facilitator
+      dockerfile: Dockerfile
+    container_name: wirefluid-facilitator
+    ports:
+      - '3002:3002'
+    environment:
+      - NODE_ENV=production
+      - PORT=3002
+      - FACILITATOR_PRIVATE_KEY=${FACILITATOR_PRIVATE_KEY}
+      - PKR_TOKEN_ADDRESS=${PKR_TOKEN_ADDRESS}
+    networks:
+      - psl-ticket-network
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://localhost:3002/', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
   psl-ticket-backend:
     build:
       context: ./psl-ticket-backend
@@ -18,6 +46,8 @@ services:
       - OPENROUTER_MODEL=meta-llama/llama-3.3-70b-instruct
     depends_on:
       postgres:
+        condition: service_healthy
+      facilitator:
         condition: service_healthy
     networks:
       - psl-ticket-network
