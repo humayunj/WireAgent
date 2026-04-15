@@ -18,10 +18,11 @@ ENV NODE_ENV=production
 COPY package*.json ./
 RUN npm install --omit=dev --legacy-peer-deps --ignore-scripts
 
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/generated ./generated
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/prisma.config.ts ./
+RUN npx prisma generate
+
+COPY --from=build /app/dist ./dist
 
 EXPOSE 3000
 
