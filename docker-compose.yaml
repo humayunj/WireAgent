@@ -67,7 +67,7 @@ services:
       - ADMIN_PRIVATE_KEY=${ADMIN_PRIVATE_KEY}
       - PRIVY_APP_ID=${API_SERVER_PRIVY_APP_ID}
       - PRIVY_APP_SECRET=${API_SERVER_PRIVY_APP_SECRET}
-      - PSL_API_URL=${PSL_API_URL:-http://127.0.0.1:3001}
+      - PSL_API_URL=${PSL_API_URL:-http://psl-ticket-backend:3001}
       - WIREFLUID_RPC_URL=${WIREFLUID_RPC_URL:-https://evm.wirefluid.com}
       - PKR_TOKEN_ADDRESS=${PKR_TOKEN_ADDRESS}
     depends_on:

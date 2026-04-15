@@ -32,7 +32,7 @@ model Match {
   id              String       @id
   tournamentId    String
   tournament      Tournament   @relation(fields: [tournamentId], references: [id], onDelete: Restrict)
-  matchNumber     Int?
+  matchNumber     Int          @unique
   playoffMatchName String?
   team1           String
   team2           String

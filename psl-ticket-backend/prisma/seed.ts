@@ -62,7 +62,7 @@ async function main(): Promise<void> {
   const playoffRows = PLAYOFF_SEED.map((p) => ({
     id: p.id,
     tournamentId: tournament.id,
-    matchNumber: null as number | null,
+    matchNumber: p.matchNumber,
     playoffMatchName: p.matchName,
     team1: 'TBD',
     team2: 'TBD',
@@ -82,7 +82,7 @@ async function main(): Promise<void> {
 
   for (const match of all) {
     await prisma.match.upsert({
-      where: { id: match.id },
+      where: { matchNumber: match.matchNumber },
       update: match,
       create: match,
     });

@@ -498,6 +498,7 @@ export const LEAGUE_SEED: LeagueSeedRow[] = [
 
 export type PlayoffSeedRow = {
   id: string;
+  matchNumber: number;
   matchName: string;
   startsAt: string;
   venue: string;
@@ -506,24 +507,28 @@ export type PlayoffSeedRow = {
 export const PLAYOFF_SEED: PlayoffSeedRow[] = [
   {
     id: 'psl2026-po-q',
+    matchNumber: 41,
     matchName: 'Qualifier',
     startsAt: '2026-04-28T14:00:00.000Z',
     venue: 'National Bank Stadium, Karachi',
   },
   {
     id: 'psl2026-po-e1',
+    matchNumber: 42,
     matchName: 'Eliminator 1',
     startsAt: '2026-04-29T14:00:00.000Z',
     venue: 'Gaddafi Stadium, Lahore',
   },
   {
     id: 'psl2026-po-e2',
+    matchNumber: 43,
     matchName: 'Eliminator 2',
     startsAt: '2026-05-01T14:00:00.000Z',
     venue: 'Gaddafi Stadium, Lahore',
   },
   {
     id: 'psl2026-po-f',
+    matchNumber: 44,
     matchName: 'Final',
     startsAt: '2026-05-03T14:00:00.000Z',
     venue: 'Gaddafi Stadium, Lahore',
