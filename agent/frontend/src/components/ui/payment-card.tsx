@@ -2,14 +2,16 @@ import { useEffect, useState } from "react";
 import type { Payment } from "../../hooks/usePayments";
 import { formatUnits } from "viem";
 
+function elapsedSecondsSince(startedAt: number) {
+  return Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+}
+
 function ElapsedTimer({ startedAt }: { startedAt: number }) {
-  const [elapsed, setElapsed] = useState(() =>
-    Math.floor((Date.now() - startedAt) / 1000),
-  );
+  const [elapsed, setElapsed] = useState(() => elapsedSecondsSince(startedAt));
 
   useEffect(() => {
     const id = setInterval(
-      () => setElapsed(Math.floor((Date.now() - startedAt) / 1000)),
+      () => setElapsed(elapsedSecondsSince(startedAt)),
       1000,
     );
     return () => clearInterval(id);
@@ -26,7 +28,7 @@ function ElapsedTimer({ startedAt }: { startedAt: number }) {
 }
 
 function formatDuration(start: number, end: number) {
-  const ms = end - start;
+  const ms = Math.max(0, end - start);
   if (ms < 1000) return `${ms}ms`;
   return `${(ms / 1000).toFixed(1)}s`;
 }
